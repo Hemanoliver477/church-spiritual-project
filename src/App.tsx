@@ -152,27 +152,34 @@ const challenges = [
   },
 ]
 
+function dateKey(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function todayKey() {
-  return new Date().toLocaleDateString('en-CA')
+  return dateKey(new Date())
 }
 
 function localDateKey(value: string) {
-  return new Date(value).toLocaleDateString('en-CA')
+  return dateKey(new Date(value))
 }
 
-function weekStartKey() {
-  const date = new Date()
+function weekStartKey(date = new Date()) {
+  date = new Date(date)
   const day = (date.getDay() + 6) % 7
   date.setDate(date.getDate() - day)
-  return date.toLocaleDateString('en-CA')
+  return dateKey(date)
 }
 
-function weekDateKeys() {
-  const start = new Date(`${weekStartKey()}T00:00:00`)
+function weekDateKeys(startKey = weekStartKey()) {
+  const start = new Date(`${startKey}T00:00:00`)
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
-    return date.toLocaleDateString('en-CA')
+    return dateKey(date)
   })
 }
 
@@ -232,6 +239,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [authMessage, setAuthMessage] = useState('')
   const isDemo = !supabase
+  const currentWeekStart = weekStartKey(new Date(currentTime))
 
   useEffect(() => {
     if (!supabase) return
@@ -256,11 +264,16 @@ function App() {
   const loadCloudData = useCallback(async () => {
     if (!supabase || !user) return
     try {
-      const weekStart = new Date(`${weekStartKey()}T00:00:00`).toISOString()
+      const previousWeekStartDate = new Date(`${currentWeekStart}T00:00:00`)
+      previousWeekStartDate.setDate(previousWeekStartDate.getDate() - 7)
+      const nextWeekStartDate = new Date(`${currentWeekStart}T00:00:00`)
+      nextWeekStartDate.setDate(nextWeekStartDate.getDate() + 7)
+      const communityStart = previousWeekStartDate.toISOString()
+      const communityEnd = nextWeekStartDate.toISOString()
       const [sessionRows, communitySessionRows, reflectionRows, sermonRows, logRows, bookRows, challengeRows, profileRows] =
         await Promise.all([
           supabase.from('practice_sessions').select('*').eq('user_id', user.id).order('started_at', { ascending: false }).limit(50),
-          supabase.from('practice_sessions').select('*').gte('started_at', weekStart).order('started_at', { ascending: false }).limit(1000),
+          supabase.from('practice_sessions').select('*').gte('started_at', communityStart).lt('started_at', communityEnd).order('started_at', { ascending: false }).limit(1000),
           supabase.from('reflections').select('*').order('created_at', { ascending: false }).limit(100),
           supabase.from('sermons').select('*').order('created_at', { ascending: false }),
           supabase.from('daily_logs').select('*').order('log_date', { ascending: false }).limit(60),
@@ -284,15 +297,14 @@ function App() {
     } catch (error) {
       setNotice(`Couldn't sync your data: ${error instanceof Error ? error.message : 'Please try again.'}`)
     }
-  }, [user])
+  }, [user, currentWeekStart])
 
   useEffect(() => {
     if (user) void Promise.resolve().then(loadCloudData)
   }, [user, loadCloudData])
 
   useEffect(() => {
-    if (!activeTimer) return
-    const interval = window.setInterval(() => setCurrentTime(Date.now()), 1000)
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), activeTimer ? 1000 : 60_000)
     return () => window.clearInterval(interval)
   }, [activeTimer])
 
@@ -576,7 +588,7 @@ function App() {
           {page === 'journal' && <JournalPage reflections={reflections} userId={user?.id ?? 'demo'} onSave={saveReflection} />}
           {page === 'challenge' && <ChallengePage challenge={challenge} completions={thisWeekCompletions} onToggle={toggleChallengeDay} initialSelectedDay={Math.min(7, Math.max(1, (new Date(currentTime).getDay() + 6) % 7 + 1))} />}
           {page === 'community' && <CommunityPage reflections={reflections} books={books} userId={user?.id ?? 'demo'} onSaveBook={saveBook} onNavigate={setPage} />}
-          {page === 'accountability' && <AccountabilityPage profiles={profiles} sessions={communitySessions} userId={user?.id ?? 'demo'} />}
+          {page === 'accountability' && <AccountabilityPage profiles={profiles} sessions={communitySessions} userId={user?.id ?? 'demo'} currentWeekStart={currentWeekStart} />}
           {page === 'home' && <DisciplineCard key={todayLog ? JSON.stringify(todayLog) : 'empty'} existing={todayLog} onSave={saveDailyLog} />}
           {page === 'home' && <FooterNote />}
         </div>
@@ -797,10 +809,13 @@ function CommunityPage({ reflections, books, userId, onSaveBook, onNavigate }: {
   )
 }
 
-function AccountabilityPage({ profiles, sessions, userId }: {
-  profiles: MemberProfile[]; sessions: Session[]; userId: string
+function AccountabilityPage({ profiles, sessions, userId, currentWeekStart }: {
+  profiles: MemberProfile[]; sessions: Session[]; userId: string; currentWeekStart: string
 }) {
-  const dates = weekDateKeys()
+  const [showPreviousWeek, setShowPreviousWeek] = useState(false)
+  const displayedWeekStart = new Date(`${currentWeekStart}T00:00:00`)
+  if (showPreviousWeek) displayedWeekStart.setDate(displayedWeekStart.getDate() - 7)
+  const dates = weekDateKeys(dateKey(displayedWeekStart))
   const orderedProfiles = [...profiles].sort((a, b) => a.display_name.localeCompare(b.display_name))
   const formatSeconds = (seconds: number) => {
     if (seconds < 60) return `${seconds}s`
@@ -818,9 +833,12 @@ function AccountabilityPage({ profiles, sessions, userId }: {
         <div><strong>Shared with your signed-in community</strong><p>Members can see prayer and Bible session times and durations. Reflections, sermon lists, and daily check-ins stay private unless you share a reflection.</p></div>
         <span className="community-lock"><UsersRound size={15} /> Members only</span>
       </section>
-      <div className="accountability-heading"><div><p className="eyebrow">THIS WEEK · {dates[0]} — {dates[6]}</p><h2>Small moments, faithfully kept</h2></div><span className="count-pill">{orderedProfiles.length} members</span></div>
+      <div className="accountability-heading"><div><p className="eyebrow">{showPreviousWeek ? 'PREVIOUS WEEK' : 'THIS WEEK'} · {dates[0]} — {dates[6]}</p><h2>Small moments, faithfully kept</h2></div><div className="accountability-controls"><button className="button button-outline button-small" aria-pressed={showPreviousWeek} onClick={() => setShowPreviousWeek(!showPreviousWeek)}>{showPreviousWeek ? 'Show this week' : 'Show previous week'}</button><span className="count-pill">{orderedProfiles.length} members</span></div></div>
       {orderedProfiles.length ? <div className="member-rhythm-grid">{orderedProfiles.map((member) => {
-        const memberSessions = sessions.filter((item) => item.user_id === member.id)
+        const memberSessions = sessions.filter((item) => {
+          const date = localDateKey(item.started_at)
+          return item.user_id === member.id && date >= dates[0] && date <= dates[6]
+        })
         const prayerSeconds = secondsFor(memberSessions, 'prayer')
         const bibleSeconds = secondsFor(memberSessions, 'bible')
         return <article className="member-rhythm-card" key={member.id}>
@@ -833,7 +851,7 @@ function AccountabilityPage({ profiles, sessions, userId }: {
             return <div className="member-day-row" key={date}><span className="member-day-date">{new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span className="member-day-time prayer-time"><Heart size={12} />{prayer ? formatSeconds(prayer) : '—'}</span><span className="member-day-time bible-time"><BookOpen size={12} />{bible ? formatSeconds(bible) : '—'}</span></div>
           })}</div>
           {memberSessions.length > 0 && <details className="member-session-details"><summary>Recent session times</summary><div className="member-session-list">{memberSessions.slice(0, 5).map((item) => <div className="member-session-row" key={item.id}><span>{item.kind === 'prayer' ? <Heart size={13} /> : <BookOpen size={13} />}{item.kind === 'prayer' ? 'Prayer' : 'Bible reading'}</span><small>{new Date(item.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {new Date(item.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small><strong>{formatSeconds(item.duration_seconds)}</strong></div>)}</div></details>}
-          {memberSessions.length === 0 && <p className="member-no-sessions">No sessions recorded yet this week.</p>}
+          {memberSessions.length === 0 && <p className="member-no-sessions">No sessions recorded during this week.</p>}
         </article>
       })}</div> : <div className="empty-card"><UsersRound size={23} /><h3>Your community will gather here</h3><p>Once invited members sign in, their shared prayer and Bible timing will appear here.</p></div>}
     </>

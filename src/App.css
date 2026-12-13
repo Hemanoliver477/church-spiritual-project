@@ -272,6 +272,7 @@ button { color: inherit; }
 .accountability-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 14px; }
 .accountability-heading .eyebrow { margin-bottom: 5px; }
 .accountability-heading h2 { margin: 0; color: #33463a; font: 20px/1.25 var(--serif); }
+.accountability-controls { display: flex; align-items: center; gap: 8px; }
 .member-rhythm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .member-rhythm-card { min-width: 0; padding: 16px; border: 1px solid #e9ece5; border-radius: 9px; background: #fff; }
 .member-card-header { display: flex; align-items: center; gap: 9px; }
@@ -416,6 +417,8 @@ button { color: inherit; }
   .sun-disc { width: 78px; height: 78px; top: 44px; right: 9%; }
   .hero-cross { right: 31%; top: 93px; transform: scale(.8); }
   .section-heading h2 { font-size: 20px; }
+  .accountability-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .accountability-controls { flex-wrap: wrap; }
   .rhythm-grid { grid-template-columns: 1fr; gap: 9px; }
   .rhythm-card { min-height: unset; padding: 13px 15px; }
   .rhythm-card h3 { margin-top: 9px; }
