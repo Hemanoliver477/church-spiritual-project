@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Sparkles,
   Timer,
+  Trash2,
   X,
   UsersRound,
 } from 'lucide-react'
@@ -212,6 +213,18 @@ function formatDuration(seconds: number) {
   return `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`
 }
 
+function formatHoursMinutes(seconds: number) {
+  const totalMinutes = Math.max(1, Math.round(seconds / 60))
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (!hours) return `${minutes} min`
+  return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`
+}
+
+function localDateTimeValue(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 function greeting() {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'
@@ -370,6 +383,61 @@ function App() {
       setCommunitySessions((items) => [session, ...items])
     }
     setNotice(`${kind === 'prayer' ? 'Prayer' : 'Bible reading'} session saved. Well done.`)
+  }
+
+  async function addPrayerSession(hours: number, minutes: number, startedAt: string): Promise<boolean> {
+    const durationSeconds = (hours * 60 + minutes) * 60
+    const startTime = new Date(startedAt)
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || !Number.isFinite(startTime.getTime()) || startTime.getTime() > Date.now()) {
+      setNotice('Enter a past start time and a duration greater than zero.')
+      return false
+    }
+
+    const session: Session = {
+      id: newId(),
+      user_id: user?.id ?? 'demo',
+      kind: 'prayer',
+      title: 'Prayer time',
+      duration_seconds: durationSeconds,
+      started_at: startTime.toISOString(),
+      ended_at: new Date(startTime.getTime() + durationSeconds * 1000).toISOString(),
+    }
+    if (supabase && user) {
+      const { error } = await supabase.from('practice_sessions').insert(session)
+      if (error) {
+        setNotice(`Couldn't save your prayer session: ${error.message}`)
+        return false
+      }
+    } else {
+      localSave('sessions', [...sessions, session].sort((a, b) => b.started_at.localeCompare(a.started_at)))
+    }
+    setSessions((items) => [session, ...items].sort((a, b) => b.started_at.localeCompare(a.started_at)))
+    if (supabase) {
+      setCommunitySessions((items) => [session, ...items].sort((a, b) => b.started_at.localeCompare(a.started_at)))
+    }
+    setNotice('Prayer session added.')
+    return true
+  }
+
+  async function removePrayerSession(sessionId: string): Promise<boolean> {
+    const session = sessions.find((item) => item.id === sessionId)
+    if (!session || session.kind !== 'prayer') {
+      setNotice('That prayer session could not be found.')
+      return false
+    }
+    if (supabase && user) {
+      const { error } = await supabase.from('practice_sessions').delete().eq('id', sessionId).eq('user_id', user.id).eq('kind', 'prayer')
+      if (error) {
+        setNotice(`Couldn't remove your prayer session: ${error.message}`)
+        return false
+      }
+    } else {
+      localSave('sessions', sessions.filter((session) => session.id !== sessionId))
+    }
+    setSessions((items) => items.filter((session) => session.id !== sessionId))
+    setCommunitySessions((items) => items.filter((session) => session.id !== sessionId))
+    setNotice('Prayer session removed.')
+    return true
   }
 
   function startTimer(kind: PracticeKind) {
@@ -584,7 +652,7 @@ function App() {
             onNavigate={setPage} activeTimer={activeTimer} timerElapsed={timerElapsed}
             onStart={startTimer} onStop={() => void stopTimer()} isDemo={isDemo}
           />}
-          {page === 'practice' && <PracticePage sessions={sessions} sermons={sermons} activeTimer={activeTimer} timerElapsed={timerElapsed} onStart={startTimer} onStop={() => void stopTimer()} onSaveSermon={saveSermon} />}
+          {page === 'practice' && <PracticePage sessions={sessions} sermons={sermons} activeTimer={activeTimer} timerElapsed={timerElapsed} now={currentTime} onStart={startTimer} onStop={() => void stopTimer()} onSaveSermon={saveSermon} onAddPrayerSession={addPrayerSession} onRemovePrayerSession={removePrayerSession} />}
           {page === 'journal' && <JournalPage reflections={reflections} userId={user?.id ?? 'demo'} onSave={saveReflection} />}
           {page === 'challenge' && <ChallengePage challenge={challenge} completions={thisWeekCompletions} onToggle={toggleChallengeDay} initialSelectedDay={Math.min(7, Math.max(1, (new Date(currentTime).getDay() + 6) % 7 + 1))} />}
           {page === 'community' && <CommunityPage reflections={reflections} books={books} userId={user?.id ?? 'demo'} onSaveBook={saveBook} onNavigate={setPage} />}
@@ -667,7 +735,7 @@ function HomePage({
         </section>
         <section className="daily-summary">
           <div className="summary-title"><div><span className="eyebrow">TODAY, GENTLY</span><h3>Your day in moments</h3></div><span className="summary-date">{new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div>
-          <div className="summary-stats"><div><strong>{todayMinutes}<small>m</small></strong><span>in practice</span></div><div><strong>{countThisWeek}<small>×</small></strong><span>this week</span></div><div><strong>{todayLog ? todayLog.spiritual_actions.length : '—'}</strong><span>moments noticed</span></div></div>
+          <div className="summary-stats"><div><strong>{formatHoursMinutes(todayMinutes * 60)}</strong><span>in practice</span></div><div><strong>{countThisWeek}<small>×</small></strong><span>this week</span></div><div><strong>{todayLog ? todayLog.spiritual_actions.length : '—'}</strong><span>moments noticed</span></div></div>
           <button className="summary-prompt" onClick={() => onNavigate('home')}><span className="summary-check">{todayLog ? <Check size={14} /> : <Plus size={14} />}</span>{todayLog ? 'You checked in with yourself today.' : 'Close your day with a gentle check-in.'}<ArrowRight size={14} /></button>
         </section>
       </div>
@@ -680,20 +748,38 @@ function HomePage({
   )
 }
 
-function PracticePage({ sessions, sermons, activeTimer, timerElapsed, onStart, onStop, onSaveSermon }: {
-  sessions: Session[]; sermons: Sermon[]; activeTimer: ActiveTimer | null; timerElapsed: string
+function PracticePage({ sessions, sermons, activeTimer, timerElapsed, now, onStart, onStop, onSaveSermon, onAddPrayerSession, onRemovePrayerSession }: {
+  sessions: Session[]; sermons: Sermon[]; activeTimer: ActiveTimer | null; timerElapsed: string; now: number
   onStart: (kind: PracticeKind) => void; onStop: () => void
   onSaveSermon: (preacher: string, title: string, url: string) => Promise<boolean>
+  onAddPrayerSession: (hours: number, minutes: number, startedAt: string) => Promise<boolean>
+  onRemovePrayerSession: (sessionId: string) => Promise<boolean>
 }) {
   const [showForm, setShowForm] = useState(false)
   const [preacher, setPreacher] = useState('')
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
+  const [showPrayerForm, setShowPrayerForm] = useState(false)
+  const [prayerHours, setPrayerHours] = useState('0')
+  const [prayerMinutes, setPrayerMinutes] = useState('0')
+  const [prayerStartedAt, setPrayerStartedAt] = useState(() => localDateTimeValue(new Date()))
+  const [savingPrayer, setSavingPrayer] = useState(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
     const saved = await onSaveSermon(preacher, title, url)
     if (!saved) return
     setPreacher(''); setTitle(''); setUrl(''); setShowForm(false)
+  }
+  async function submitPrayerSession(event: FormEvent) {
+    event.preventDefault()
+    setSavingPrayer(true)
+    const saved = await onAddPrayerSession(Number(prayerHours), Number(prayerMinutes), prayerStartedAt)
+    setSavingPrayer(false)
+    if (!saved) return
+    setPrayerHours('0')
+    setPrayerMinutes('0')
+    setPrayerStartedAt(localDateTimeValue(new Date()))
+    setShowPrayerForm(false)
   }
   return (
     <>
@@ -706,8 +792,14 @@ function PracticePage({ sessions, sermons, activeTimer, timerElapsed, onStart, o
         </article>)}
       </section>
       <section className="content-card session-history">
-        <div className="section-heading compact"><div><p className="eyebrow">YOUR JOURNEY</p><h2>Recent sessions</h2></div><span className="count-pill">{sessions.length} total</span></div>
-        {sessions.length ? <div className="session-list">{sessions.slice(0, 10).map((item) => <div className="session-row" key={item.id}><span className={`session-kind-icon ${item.kind}`}>{item.kind === 'prayer' ? <Heart size={16} /> : <BookOpen size={16} />}</span><div className="session-main"><strong>{item.title}</strong><small>{new Date(item.started_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {new Date(item.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small></div><span className="session-duration"><Clock3 size={14} /> {Math.max(1, Math.round(item.duration_seconds / 60))} min</span></div>)}</div> : <EmptyState icon={Clock3} title="Your sessions will find a home here" copy="Start a prayer or reading timer whenever you’re ready." />}
+        <div className="section-heading compact"><div><p className="eyebrow">YOUR JOURNEY</p><h2>Recent sessions</h2></div><div className="session-heading-actions"><span className="count-pill">{sessions.length} total</span><button className="button button-outline button-small" onClick={() => setShowPrayerForm(!showPrayerForm)}><Plus size={14} /> Add prayer session</button></div></div>
+        {showPrayerForm && <form className="inline-form prayer-session-form" onSubmit={(event) => void submitPrayerSession(event)}>
+          <label>Started at<input type="datetime-local" value={prayerStartedAt} max={localDateTimeValue(new Date(now))} onChange={(event) => setPrayerStartedAt(event.target.value)} required /></label>
+          <label>Hours<input type="number" min="0" step="1" value={prayerHours} onChange={(event) => setPrayerHours(event.target.value)} required /></label>
+          <label>Minutes<input type="number" min="0" max="59" step="1" value={prayerMinutes} onChange={(event) => setPrayerMinutes(event.target.value)} required /></label>
+          <button className="button button-primary button-small" disabled={savingPrayer}><Save size={14} /> {savingPrayer ? 'Saving…' : 'Save prayer'}</button>
+        </form>}
+        {sessions.length ? <div className="session-list">{sessions.map((item) => <div className="session-row" key={item.id}><span className={`session-kind-icon ${item.kind}`}>{item.kind === 'prayer' ? <Heart size={16} /> : <BookOpen size={16} />}</span><div className="session-main"><strong>{item.title}</strong><small>{new Date(item.started_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {new Date(item.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small></div><span className="session-duration"><Clock3 size={14} /> {formatHoursMinutes(item.duration_seconds)}</span>{item.kind === 'prayer' && <button className="icon-button session-delete" aria-label="Remove saved prayer session" title="Remove prayer session" onClick={() => { if (window.confirm('Remove this saved prayer session?')) void onRemovePrayerSession(item.id) }}><Trash2 size={15} /></button>}</div>)}</div> : <EmptyState icon={Clock3} title="Your sessions will find a home here" copy="Start a prayer or reading timer whenever you’re ready." />}
       </section>
       <section className="content-card sermon-section">
         <div className="section-heading compact"><div><p className="eyebrow">LISTEN & LEARN</p><h2>Sermons you love</h2></div><button className="button button-outline button-small" onClick={() => setShowForm(!showForm)}><Plus size={15} /> Add a sermon</button></div>
@@ -817,12 +909,6 @@ function AccountabilityPage({ profiles, sessions, userId, currentWeekStart }: {
   if (showPreviousWeek) displayedWeekStart.setDate(displayedWeekStart.getDate() - 7)
   const dates = weekDateKeys(dateKey(displayedWeekStart))
   const orderedProfiles = [...profiles].sort((a, b) => a.display_name.localeCompare(b.display_name))
-  const formatSeconds = (seconds: number) => {
-    if (seconds < 60) return `${seconds}s`
-    const minutes = Math.floor(seconds / 60)
-    const remaining = seconds % 60
-    return remaining ? `${minutes}m ${remaining}s` : `${minutes}m`
-  }
   const secondsFor = (rows: Session[], kind: PracticeKind) =>
     rows.filter((item) => item.kind === kind).reduce((sum, item) => sum + item.duration_seconds, 0)
   return (
@@ -843,14 +929,14 @@ function AccountabilityPage({ profiles, sessions, userId, currentWeekStart }: {
         const bibleSeconds = secondsFor(memberSessions, 'bible')
         return <article className="member-rhythm-card" key={member.id}>
           <header className="member-card-header"><div className="member-avatar">{member.display_name.slice(0, 1).toUpperCase()}</div><div className="member-ident"><strong>{member.display_name}{member.id === userId && <span className="you-pill">You</span>}</strong><small>@{member.username}</small></div><span className="member-week-count">{memberSessions.length} {memberSessions.length === 1 ? 'session' : 'sessions'}</span></header>
-          <div className="member-total-grid"><div className="member-total prayer-total"><Heart size={15} /><strong>{formatSeconds(prayerSeconds)}</strong><span>Prayer</span></div><div className="member-total bible-total"><BookOpen size={15} /><strong>{formatSeconds(bibleSeconds)}</strong><span>Bible reading</span></div></div>
+          <div className="member-total-grid"><div className="member-total prayer-total"><Heart size={15} /><strong>{formatHoursMinutes(prayerSeconds)}</strong><span>Prayer</span></div><div className="member-total bible-total"><BookOpen size={15} /><strong>{formatHoursMinutes(bibleSeconds)}</strong><span>Bible reading</span></div></div>
           <div className="member-day-list">{dates.map((date) => {
             const daySessions = memberSessions.filter((item) => localDateKey(item.started_at) === date)
             const prayer = secondsFor(daySessions, 'prayer')
             const bible = secondsFor(daySessions, 'bible')
-            return <div className="member-day-row" key={date}><span className="member-day-date">{new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span className="member-day-time prayer-time"><Heart size={12} />{prayer ? formatSeconds(prayer) : '—'}</span><span className="member-day-time bible-time"><BookOpen size={12} />{bible ? formatSeconds(bible) : '—'}</span></div>
+            return <div className="member-day-row" key={date}><span className="member-day-date">{new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span className="member-day-time prayer-time"><Heart size={12} />{prayer ? formatHoursMinutes(prayer) : '—'}</span><span className="member-day-time bible-time"><BookOpen size={12} />{bible ? formatHoursMinutes(bible) : '—'}</span></div>
           })}</div>
-          {memberSessions.length > 0 && <details className="member-session-details"><summary>Recent session times</summary><div className="member-session-list">{memberSessions.slice(0, 5).map((item) => <div className="member-session-row" key={item.id}><span>{item.kind === 'prayer' ? <Heart size={13} /> : <BookOpen size={13} />}{item.kind === 'prayer' ? 'Prayer' : 'Bible reading'}</span><small>{new Date(item.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {new Date(item.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small><strong>{formatSeconds(item.duration_seconds)}</strong></div>)}</div></details>}
+          {memberSessions.length > 0 && <details className="member-session-details"><summary>Recent session times</summary><div className="member-session-list">{memberSessions.slice(0, 5).map((item) => <div className="member-session-row" key={item.id}><span>{item.kind === 'prayer' ? <Heart size={13} /> : <BookOpen size={13} />}{item.kind === 'prayer' ? 'Prayer' : 'Bible reading'}</span><small>{new Date(item.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {new Date(item.started_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small><strong>{formatHoursMinutes(item.duration_seconds)}</strong></div>)}</div></details>}
           {memberSessions.length === 0 && <p className="member-no-sessions">No sessions recorded during this week.</p>}
         </article>
       })}</div> : <div className="empty-card"><UsersRound size={23} /><h3>Your community will gather here</h3><p>Once invited members sign in, their shared prayer and Bible timing will appear here.</p></div>}
