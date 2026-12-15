@@ -94,7 +94,7 @@ button { color: inherit; }
 .section-heading.compact h2 { font-size: 19px; }
 .text-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: #54745c; font-size: 10px; font-weight: 700; }
 .text-link:hover,.inline-link:hover { color: #2f593e; }
-.rhythm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-bottom: 25px; }
+.rhythm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; margin-bottom: 25px; }
 .rhythm-card { min-height: 153px; padding: 17px 17px 15px; background: #fff; border: 1px solid #edeee9; border-radius: 10px; transition: .2s ease; }
 .rhythm-card[onclick] { cursor: pointer; }
 .rhythm-card[onclick]:hover { border-color: #d5e0d5; transform: translateY(-2px); }
@@ -102,6 +102,7 @@ button { color: inherit; }
 .rhythm-icon { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 10px; }
 .prayer-icon { color: #b16d61; background: #f7eeea; }
 .bible-icon { color: #69836b; background: #edf2eb; }
+.sermon-icon { color: #8a7658; background: #f5f0e7; }
 .journal-icon { color: #9a8061; background: #f5f0e9; }
 .rhythm-count { color: #9ca59d; font-size: 9px; }
 .rhythm-card h3 { margin: 12px 0 4px; font: 18px/1.2 var(--serif); color: #35483a; }
@@ -152,11 +153,12 @@ button { color: inherit; }
 .page-intro { margin: 4px 0 27px; }
 .page-intro h1 { margin-bottom: 9px; }
 .page-intro > p:last-child { max-width: 570px; margin: 0; color: #838e84; font-size: 12px; line-height: 1.7; }
-.practice-start-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 22px; }
+.practice-start-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
 .practice-start-card { display: flex; flex-direction: column; align-items: flex-start; min-height: 220px; padding: 20px; border-radius: 10px; background: #fff; border: 1px solid #edeee9; }
 .practice-large-icon { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 18px; border-radius: 12px; }
 .practice-large-icon.prayer { color: #ad7064; background: #f8efec; }
 .practice-large-icon.bible { color: #638268; background: #edf3eb; }
+.practice-large-icon.sermon { color: #8a7658; background: #f5f0e7; }
 .practice-start-card .eyebrow { margin-bottom: 6px; }
 .practice-start-card h2 { margin: 0 0 6px; color: #33463a; font: 21px var(--serif); }
 .practice-start-card p:not(.eyebrow) { margin: 0 0 17px; color: #88948b; font-size: 10px; }
@@ -170,6 +172,7 @@ button { color: inherit; }
 .session-kind-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; }
 .session-kind-icon.prayer { color: #ac7166; background: #f8efec; }
 .session-kind-icon.bible { color: #658268; background: #edf3eb; }
+.session-kind-icon.sermon { color: #877454; background: #f5f0e7; }
 .session-main { display: grid; gap: 4px; flex: 1; }
 .session-main strong,.sermon-row strong { color: #47574b; font-size: 11px; font-weight: 600; }
 .session-main small,.sermon-row small { color: #9ba39b; font-size: 9px; }
@@ -182,7 +185,8 @@ button { color: inherit; }
 .empty-state p { margin: 5px 0 0; color: #9aa39a; font-size: 10px; }
 .sermon-section { margin-bottom: 16px; }
 .sermon-form,.inline-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 13px; margin-bottom: 12px; border-radius: 7px; background: #f7f8f4; }
-.prayer-session-form { grid-template-columns: minmax(190px, 1.5fr) repeat(2, minmax(80px, .6fr)) auto; }
+.prayer-session-form { grid-template-columns: minmax(100px, .7fr) minmax(190px, 1.5fr) repeat(2, minmax(80px, .6fr)) auto; }
+.prayer-session-form select { width: 100%; padding: 9px 10px; outline: 0; border: 1px solid #e4e9e1; border-radius: 5px; background: #fff; color: #34453a; font-size: 11px; }
 .inline-form label,.book-form label,.auth-form label { display: grid; gap: 5px; color: #68776a; font-size: 10px; font-weight: 600; }
 .inline-form input,.book-form input,.book-form textarea,.auth-form input { width: 100%; padding: 9px 10px; outline: 0; border: 1px solid #e4e9e1; border-radius: 5px; background: #fff; color: #34453a; font-size: 11px; }
 .inline-form input:focus,.book-form input:focus,.book-form textarea:focus,.auth-form input:focus,.journal-title-input:focus,.journal-textarea:focus { border-color: #97b39b; box-shadow: 0 0 0 3px #739b7820; }
@@ -287,19 +291,22 @@ button { color: inherit; }
 .member-ident small { color: #99a399; font-size: 9px; }
 .you-pill { padding: 2px 6px; margin-left: 5px; border-radius: 10px; color: #5b7c61; background: #edf4eb; font-size: 8px; font-weight: 600; }
 .member-week-count { color: #95a095; font-size: 9px; white-space: nowrap; }
-.member-total-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 13px 0; }
+.member-total-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 13px 0; }
 .member-total { display: grid; grid-template-columns: 17px 1fr; align-items: center; column-gap: 6px; row-gap: 3px; padding: 9px; border-radius: 6px; }
 .member-total > svg { grid-row: span 2; }
 .member-total > strong { font: 15px/1 var(--serif); }
 .member-total > span { color: #8f9a90; font-size: 8px; }
 .prayer-total { color: #a56d62; background: #f8efec; }
 .bible-total { color: #648069; background: #edf3eb; }
+.sermon-total { color: #82704e; background: #f5f0e7; }
+.spiritual-total { color: #526a87; background: #edf1f5; }
 .member-day-list { display: grid; border-top: 1px solid #eff1ec; }
-.member-day-row { display: grid; grid-template-columns: minmax(42px, 1fr) 1fr 1fr; align-items: center; gap: 6px; min-height: 29px; border-bottom: 1px solid #f2f3ef; }
+.member-day-row { display: grid; grid-template-columns: minmax(42px, 1fr) 1fr 1fr 1fr; align-items: center; gap: 6px; min-height: 29px; border-bottom: 1px solid #f2f3ef; }
 .member-day-date { color: #8b968b; font-size: 9px; }
 .member-day-time { display: inline-flex; align-items: center; gap: 4px; color: #879287; font-size: 8px; }
 .prayer-time svg { color: #b07a70; }
 .bible-time svg { color: #6f8b70; }
+.sermon-time svg { color: #917d58; }
 .member-session-details { margin-top: 10px; }
 .member-session-details summary { color: #638067; cursor: pointer; font-size: 9px; font-weight: 700; }
 .member-session-list { display: grid; gap: 6px; padding-top: 8px; }

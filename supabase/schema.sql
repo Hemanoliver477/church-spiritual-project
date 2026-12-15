@@ -69,13 +69,19 @@ create trigger on_auth_user_created_profile
 create table if not exists public.practice_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  kind text not null check (kind in ('prayer', 'bible')),
+  kind text not null check (kind in ('prayer', 'bible', 'sermon')),
   title text not null,
   duration_seconds integer not null check (duration_seconds > 0),
   started_at timestamptz not null,
   ended_at timestamptz not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.practice_sessions
+  drop constraint if exists practice_sessions_kind_check;
+alter table public.practice_sessions
+  add constraint practice_sessions_kind_check
+  check (kind in ('prayer', 'bible', 'sermon'));
 
 create table if not exists public.sermons (
   id uuid primary key default gen_random_uuid(),
