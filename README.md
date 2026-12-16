@@ -15,7 +15,8 @@ Without Supabase credentials the site opens in preview mode. Entries are stored 
 Supabase authenticates accounts with email and password internally. Members enter their assigned username and password in Abide; the username-to-account lookup happens in a server-side Edge Function. Google sign-in and public registration are not used.
 
 1. Create a Supabase project for your church community.
-2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). It creates member profiles and restricts personal records with row-level security. Signed-in members can read prayer/Bible session timing; other personal data remains private.
+2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). It creates member profiles and restricts personal records with row-level security. Signed-in members can read shared practice timing; other personal data remains private.
+   For an existing project, run [`supabase/migrations/20261216000000_enable_sermon_session_sharing.sql`](./supabase/migrations/20261216000000_enable_sermon_session_sharing.sql) in the SQL Editor to allow sermon timer sessions and share their timing with signed-in members.
 3. In Supabase Auth settings, keep the Email provider enabled, turn off public sign-ups, and do not enable Google.
 4. Install and log in to the [Supabase CLI](https://supabase.com/docs/guides/cli), then link the project and deploy the username lookup function:
 
@@ -40,6 +41,6 @@ Supabase authenticates accounts with email and password internally. Members ente
 
 ## Community accountability
 
-**Community rhythms** shows each member’s prayer and Bible-reading totals by day for the current week, plus recent session start times and durations. This timing data is visible only to signed-in members. Reflections, sermon lists, and discipline check-ins are not included in the shared activity view; reflections are shared only when their author explicitly chooses to publish them to the community.
+**Community rhythms** shows each member’s prayer, Bible-reading, and sermon totals by day for the current week, plus recent session start times and durations. This timing data is visible only to signed-in members. Reflections, saved sermon links, and discipline check-ins are not included in the shared activity view; reflections are shared only when their author explicitly chooses to publish them to the community.
 
 The community book shelf stores recommendations and publisher/author links, not copies of copyrighted books.
